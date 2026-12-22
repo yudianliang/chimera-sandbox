@@ -1,0 +1,2192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="原创活体软体物理生物沙盒：一笔画出会游动、捕食、撕裂、自我基因突变进化的活体生物，支持现场接肢改造、上帝之手抓甩与亲自附身驾驶参战！" />
+  <meta property="og:title" content="血肉神机 · 活体生物进化沙盒" />
+  <meta property="og:description" content="一笔画出一个活物！真实软体肌肉游动、撕裂捕食、达尔文基因突变繁殖、现场移植炮台与附身亲手驾驶怪兽称霸星海！" />
+  <meta name="theme-color" content="#040812" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050b16'/%3E%3Cpath d='M16 42 Q32 14 48 36' fill='none' stroke='%232dd4bf' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='48' cy='36' r='9' fill='%23fb7185'/%3E%3Ccircle cx='32' cy='25' r='7' fill='%2338bdf8'/%3E%3Ccircle cx='16' cy='42' r='6' fill='%23facc15'/%3E%3C/svg%3E" />
+  <title>血肉神机 · 活体生物进化沙盒</title>
+  <style>
+    :root {
+      --bg: #040812;
+      --panel: rgba(9, 15, 28, 0.84);
+      --border: rgba(148, 197, 255, 0.16);
+      --text: #eef4ff;
+      --dim: #8ca3c4;
+      --accent: #2dd4bf;
+      --danger: #fb7185;
+      --gold: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    }
+
+    #world-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* 顶部极简浮空栏 */
+    .topbar {
+      position: fixed;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+
+    .glass-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 6px;
+    }
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #2dd4bf, #38bdf8 55%, #f43f5e);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      box-shadow: 0 0 16px rgba(45, 212, 191, 0.45);
+    }
+    .brand-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      background: linear-gradient(90deg, #fff, #99f6e4);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .stats-mini {
+      display: flex;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--dim);
+      padding-left: 8px;
+      border-left: 1px solid rgba(255, 255, 255, 0.12);
+      font-variant-numeric: tabular-nums;
+    }
+    .stats-mini b {
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.055);
+      color: var(--text);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.28);
+      transform: translateY(-1px);
+    }
+    .btn.active {
+      background: rgba(45, 212, 191, 0.22);
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(45, 212, 191, 0.3);
+    }
+    .btn.spawn-btn {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.34);
+    }
+    .btn.spawn-btn:hover {
+      background: rgba(56, 189, 248, 0.26);
+    }
+    .btn.danger {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(251, 113, 133, 0.45);
+    }
+    .btn.danger:hover {
+      background: rgba(244, 63, 94, 0.35);
+    }
+    .btn.gold {
+      background: rgba(250, 204, 21, 0.18);
+      border-color: rgba(250, 204, 21, 0.5);
+      color: #fef08a;
+    }
+
+    /* 右侧选中生物基因解剖卡 */
+    #inspector {
+      position: fixed;
+      top: 66px;
+      right: 14px;
+      width: 248px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
+      z-index: 22;
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+    }
+    #inspector.show {
+      display: flex;
+    }
+    .ins-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ins-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ins-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .ins-gen {
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(45, 212, 191, 0.2);
+      border: 1px solid rgba(45, 212, 191, 0.45);
+      color: #99f6e4;
+    }
+    .ins-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--dim);
+      font-variant-numeric: tabular-nums;
+    }
+    .ins-stat {
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .ins-stat b {
+      display: block;
+      font-size: 13.5px;
+      color: #fff;
+      margin-top: 2px;
+    }
+    .ins-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .ins-actions .btn {
+      justify-content: center;
+      padding: 7px 8px;
+    }
+
+    /* 附身驾驶顶部战术 HUD */
+    #pilot-banner {
+      position: fixed;
+      top: 106px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(10, 22, 38, 0.9);
+      border: 1px solid var(--accent);
+      box-shadow: 0 0 28px rgba(45, 212, 191, 0.35);
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      z-index: 25;
+      backdrop-filter: blur(10px);
+      white-space: nowrap;
+    }
+    #pilot-banner.show {
+      display: flex;
+    }
+    #pilot-banner kbd {
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      font-size: 11px;
+      font-family: inherit;
+    }
+
+    /* 底部主控坞：模式 + 10种活体器官画笔 */
+    .bottom-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 24px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .tip-pill {
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(6, 12, 24, 0.78);
+      border: 1px solid rgba(148, 197, 255, 0.16);
+      font-size: 11.5px;
+      color: #bae6fd;
+      backdrop-filter: blur(10px);
+      text-align: center;
+      max-width: 92vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dock-panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 10px;
+      border-radius: 15px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.65);
+      pointer-events: auto;
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.14);
+      flex-shrink: 0;
+      margin: 0 2px;
+    }
+
+    .organ-btn {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 9px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--text);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .organ-btn:hover {
+      background: rgba(255, 255, 255, 0.13);
+      transform: translateY(-2px);
+    }
+    .organ-btn.active {
+      background: rgba(255, 255, 255, 0.17);
+      border-color: var(--ocol, #2dd4bf);
+      box-shadow: 0 0 16px color-mix(in srgb, var(--ocol, #2dd4bf) 52%, transparent);
+    }
+    .organ-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ocol);
+      box-shadow: 0 0 7px var(--ocol);
+    }
+
+    #toast {
+      position: fixed;
+      bottom: 112px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(8, 16, 30, 0.92);
+      border: 1px solid var(--accent);
+      color: #fff;
+      font-size: 12.5px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      max-width: 92vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      .stats-mini { display: none; }
+      .topbar { top: 8px; left: 8px; right: 8px; gap: 6px; }
+      .glass-bar { padding: 5px 7px; gap: 4px; }
+      .btn { font-size: 11px; padding: 4px 7px; }
+      #inspector { width: 215px; top: auto; bottom: 112px; right: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="world-canvas"></canvas>
+
+  <header class="topbar">
+    <div class="glass-bar">
+      <div class="brand">
+        <div class="brand-icon">🧬</div>
+        <span class="brand-title">血肉神机</span>
+      </div>
+      <div class="stats-mini">
+        <span>生物 <b id="s-creatures">0</b></span>
+        <span>细胞 <b id="s-nodes">0</b></span>
+        <span>最高世代 <b id="s-gen">G1</b></span>
+        <span><b id="s-fps">60</b> FPS</span>
+      </div>
+    </div>
+
+    <div class="glass-bar" id="spawn-bar">
+      <button class="btn spawn-btn" data-bp="leviathan">🐉 利维坦巨蛇</button>
+      <button class="btn spawn-btn" data-bp="jelly">🛸 光合水母母舰</button>
+      <button class="btn spawn-btn" data-bp="scorpion">🦂 重甲炮蝎</button>
+      <button class="btn spawn-btn" data-bp="swarm">🐝 狂暴蜂群</button>
+      <button class="btn spawn-btn" data-bp="kraken">🦑 触手泰坦</button>
+      <button class="btn gold" data-bp="mutant">🎲 随机基因造物</button>
+    </div>
+
+    <div class="glass-bar">
+      <button class="btn" id="btn-arena" title="一键开启五大巨兽终极生态大乱斗">⚔️ 斗兽场</button>
+      <button class="btn" id="btn-env" title="切换深海浮游模式 / 重力陆地模式">🌊 深海浮游</button>
+      <button class="btn" id="btn-speed" title="1x 正常 / 2.5x 极速进化">⏩ 1x</button>
+      <button class="btn" id="btn-sound">🔇 音效</button>
+      <button class="btn" id="btn-share">🔗 分享</button>
+      <button class="btn danger" id="btn-clear">🗑 清空</button>
+    </div>
+  </header>
+
+  <aside id="inspector">
+    <div class="ins-head">
+      <div class="ins-name"><span class="ins-dot" id="ins-dot"></span><span id="ins-title">生物</span></div>
+      <span class="ins-gen" id="ins-gen">G1</span>
+    </div>
+    <div class="ins-grid">
+      <div class="ins-stat">能量储备<b id="ins-energy">0</b></div>
+      <div class="ins-stat">器官数量<b id="ins-organs">0</b></div>
+      <div class="ins-stat">撕裂击杀<b id="ins-kills">0</b></div>
+      <div class="ins-stat">生命态<b id="ins-state">巡猎中</b></div>
+    </div>
+    <div class="ins-actions">
+      <button class="btn active" id="btn-possess">🎮 附身驾驶</button>
+      <button class="btn gold" id="btn-mutate">🧬 强制变异繁殖</button>
+      <button class="btn" id="btn-feed-one">✨ 注入能量</button>
+      <button class="btn danger" id="btn-kill-one">💥 处决解体</button>
+    </div>
+  </aside>
+
+  <div id="pilot-banner">
+    <span>🎮 <b>附身驾驶中</b></span>
+    <span><kbd>WASD</kbd>/<kbd>方向键</kbd> 扭动推进 · <kbd>左键</kbd>/<kbd>空格</kbd> 全武器开火与抓钩 · <kbd>ESC</kbd> 退出</span>
+    <button class="btn danger" id="btn-exit-pilot" style="padding:3px 9px;font-size:11px;">退出附身</button>
+  </div>
+
+  <div class="bottom-dock">
+    <div class="tip-pill" id="mode-tip">✋ 上帝之手：直接揪住任何生物甩飞互砸！双击生物立刻【亲自附身驾驶】，或切到【造物器官】一笔画活物 / 现场给怪兽装炮台！</div>
+    <div class="dock-panel" id="tool-dock"></div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const canvas = document.getElementById('world-canvas');
+      const ctx = canvas.getContext('2d');
+
+      // ================= 世界常量与相机 =================
+      const WORLD_W = 2100;
+      const WORLD_H = 1280;
+
+      const cam = {
+        x: WORLD_W * 0.5,
+        y: WORLD_H * 0.5,
+        zoom: 0.78,
+        targetZoom: 0.78,
+        shake: 0
+      };
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - window.innerWidth * 0.5) / cam.zoom + cam.x,
+          y: (sy - window.innerHeight * 0.5) / cam.zoom + cam.y
+        };
+      }
+
+      // ================= 10 种活体器官细胞定义 =================
+      const O = {
+        CORE:     'core',     // 心脏神经主脑
+        THRUSTER: 'thruster', // 推进鞭毛引擎
+        JAW:      'jaw',      // 嗜血撕裂利齿
+        CANNON:   'cannon',   // 生物等离子炮
+        ARMOR:    'armor',    // 重装骨甲盾壳
+        GRAPPLE:  'grapple',  // 引力粘液触手爪
+        WOMB:     'womb',     // 基因分裂母巢
+        BOMB:     'bomb',     // 自爆毒囊
+        SOLAR:    'solar',    // 光合光翼
+        TESLA:    'tesla'     // 神经电击器
+      };
+
+      const ORGAN_DEFS = {
+        [O.CORE]:     { name: '主脑心脏', icon: '🫀', col: '#f43f5e', r: 15, hp: 130, mass: 1.4, tip: '生物神经中枢与节拍心脏，驱动全身肌肉收缩与自主猎杀！' },
+        [O.THRUSTER]: { name: '推进鞭毛', icon: '⚡', col: '#38bdf8', r: 12, hp: 70,  mass: 0.9, tip: '按神经节拍喷射流光尾流，给生物提供超强冲刺与扭动推力！' },
+        [O.JAW]:      { name: '撕裂利齿', icon: '🦷', col: '#fb7185', r: 14, hp: 95,  mass: 1.1, tip: '撞击敌对生物时直接咬断对方肌腱并疯狂吸血壮大自身！' },
+        [O.CANNON]:   { name: '离子炮腺', icon: '🔥', col: '#fb923c', r: 13, hp: 75,  mass: 1.1, tip: '自动锁定敌对生物发射高能等离子火球，轰碎装甲！' },
+        [O.ARMOR]:    { name: '重装骨甲', icon: '🛡️', col: '#94a3b8', r: 15, hp: 280, mass: 2.0, tip: '超高耐久硬壳装甲，减伤 70%，装在正面变身重装犀牛！' },
+        [O.GRAPPLE]:  { name: '粘液抓钩', icon: '🧲', col: '#a78bfa', r: 12, hp: 80,  mass: 1.0, tip: '自动射出弹性生物粘丝，把远处猎物强行拽到嘴边生吞！' },
+        [O.WOMB]:     { name: '分裂母巢', icon: '🧬', col: '#4ade80', r: 14, hp: 85,  mass: 1.2, tip: '吃够能量后自动分裂产下发生随机基因突变的活体后代！' },
+        [O.BOMB]:     { name: '自爆毒囊', icon: '💣', col: '#facc15', r: 13, hp: 45,  mass: 1.0, tip: '被咬破或受创瞬间核爆，炸断周围一切巨兽并洒出漫天营养！' },
+        [O.SOLAR]:    { name: '光合光翼', icon: '✨', col: '#2dd4bf', r: 12, hp: 65,  mass: 0.7, tip: '无需杀戮，吸收深海星光自动源源不断产出生物能量！' },
+        [O.TESLA]:    { name: '电击神经', icon: '🌩️', col: '#67e8f9', r: 12, hp: 75,  mass: 1.0, tip: '向靠近的敌人释放链式生物高压电弧，电晕并灼伤对手！' }
+      };
+
+      const TOOLS = [
+        { id: 'hand',   label: '✋ 上帝之手', col: '#2dd4bf', tip: '拖拽任意生物甩飞互砸！单击选中查看基因，双击直接【亲自附身驾驶】！' },
+        { id: 'food',   label: '✨ 撒星尘粮', col: '#fef08a', tip: '按住洒下高能营养星尘，吸引全图怪兽疯狂抢食并加速基因进化！' },
+        { id: 'vortex', label: '🌀 混沌漩涡', col: '#c084fc', tip: '按住制造强力物理引力风暴，把所有怪兽卷进修罗场贴脸肉搏！' },
+        { id: 'sep' },
+        ...Object.keys(ORGAN_DEFS).map(k => ({
+          id: 'organ:' + k,
+          organ: k,
+          label: ORGAN_DEFS[k].icon + ' ' + ORGAN_DEFS[k].name,
+          col: ORGAN_DEFS[k].col,
+          tip: `【造物/接肢模式】空白处拖动直接一笔画新活物；从现有生物拖出则现场给它长出「${ORGAN_DEFS[k].name}」！`
+        }))
+      ];
+
+      // ================= 纯代码生物音效合成器（Web Audio API） =================
+      let audioCtx = null;
+      let soundOn = false;
+      const lastSfx = {};
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      }
+
+      function playSfx(type) {
+        if (!soundOn || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const gap = type === 'boom' ? 0.1 : 0.055;
+        if (lastSfx[type] && now - lastSfx[type] < gap) return;
+        lastSfx[type] = now;
+
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+
+        if (type === 'bite') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(240 + Math.random() * 140, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.09);
+          g.gain.setValueAtTime(0.11, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        } else if (type === 'shoot') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(640 + Math.random() * 180, now);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.12);
+          g.gain.setValueAtTime(0.08, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        } else if (type === 'zap') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(920, now);
+          osc.frequency.exponentialRampToValueAtTime(260, now + 0.08);
+          g.gain.setValueAtTime(0.06, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        } else if (type === 'boom') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(150, now);
+          osc.frequency.exponentialRampToValueAtTime(24, now + 0.55);
+          g.gain.setValueAtTime(0.28, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+        } else if (type === 'birth') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(330, now);
+          osc.frequency.exponentialRampToValueAtTime(660, now + 0.28);
+          g.gain.setValueAtTime(0.09, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        } else if (type === 'eat') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(480 + Math.random() * 180, now);
+          osc.frequency.exponentialRampToValueAtTime(760, now + 0.07);
+          g.gain.setValueAtTime(0.045, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        }
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.6);
+      }
+
+      // ================= 核心数据结构 =================
+      let nextCreatureId = 1;
+      let nextNodeId = 1;
+      let maxGeneration = 1;
+
+      const creatures = [];
+      const foods = [];        // { x, y, vx, vy, val, hue, r }
+      const projectiles = [];  // { x, y, vx, vy, ownerId, lineage, dmg, col, r, ttl }
+      const particles = [];    // { x, y, vx, vy, col, r, ttl, maxTtl }
+      const beams = [];        // 闪电/抓钩特效 { x1, y1, x2, y2, col, width, ttl, maxTtl, jagged }
+      const floatTexts = [];   // 进化/击杀浮字 { x, y, text, col, ttl }
+
+      // 深海生物星海背景粒子
+      const bgDust = Array.from({ length: 140 }, () => ({
+        x: Math.random() * WORLD_W,
+        y: Math.random() * WORLD_H,
+        r: 1 + Math.random() * 2.2,
+        a: 0.12 + Math.random() * 0.35,
+        p: Math.random() * Math.PI * 2
+      }));
+
+      // 物理环境状态
+      let gravityLand = false; // false = 深海浮游无重力, true = 重力陆地模式
+      let simSpeed = 1;
+      let selectedCreatureId = null;
+      let pilotedCreatureId = null;
+      const keys = {};
+
+      function createNode(type, x, y) {
+        const def = ORGAN_DEFS[type];
+        return {
+          id: nextNodeId++,
+          type,
+          x, y,
+          vx: (Math.random() - 0.5) * 0.6,
+          vy: (Math.random() - 0.5) * 0.6,
+          r: def.r,
+          hp: def.hp,
+          maxHp: def.hp,
+          mass: def.mass,
+          cd: Math.random() * 35,
+          stun: 0,
+          hurtFlash: 0,
+          grappleNode: null,
+          grappleTimer: 0
+        };
+      }
+
+      function createLink(a, b, muscleAmp = 0.18, phase = 0) {
+        const dist = Math.max(22, Math.hypot(a.x - b.x, a.y - b.y));
+        return {
+          a, b,
+          restLen: dist,
+          stiffness: 0.24,
+          muscleAmp,
+          phase
+        };
+      }
+
+      const SPECIES_NAMES = [
+        '渊海利维坦', '霓虹水母皇', '铁甲毒蝎', '星尘吞噬者', '虚空章鱼',
+        '苍穹游龙', '电弧水螅', '裂变母体', '深渊魔鬼鱼', '晶核奇美拉'
+      ];
+
+      function createCreature(name, hue, nodes, links, gen = 1, lineage = null) {
+        const id = nextCreatureId++;
+        const c = {
+          id,
+          lineage: lineage || id,
+          name: name || SPECIES_NAMES[id % SPECIES_NAMES.length],
+          hue,
+          gen,
+          nodes,
+          links,
+          energy: 95,
+          maxEnergy: 260,
+          kills: 0,
+          clock: Math.random() * Math.PI * 2,
+          freq: 0.11 + Math.random() * 0.04,
+          aiState: '巡猎中',
+          aimAngle: Math.random() * Math.PI * 2
+        };
+        maxGeneration = Math.max(maxGeneration, gen);
+        creatures.push(c);
+        return c;
+      }
+
+      // ================= 6 大极具创意的活体生物预设蓝图 =================
+      function spawnBlueprint(bp, cx, cy) {
+        if (creatures.length > 42) {
+          showToast('⚠️ 生态池生物已接近上限，快用利维坦吃掉几只吧！');
+          return null;
+        }
+        const nodes = [];
+        const links = [];
+        const add = (type, dx, dy) => {
+          const n = createNode(type, cx + dx, cy + dy);
+          nodes.push(n);
+          return n;
+        };
+        const conn = (i, j, amp = 0.18, ph = 0) => {
+          links.push(createLink(nodes[i], nodes[j], amp, ph));
+        };
+
+        let c = null;
+
+        if (bp === 'leviathan') {
+          // 🐉 7节波浪高速利维坦巨蛇：双利齿巨颚 + 抓钩 + 强力鞭毛尾
+          add(O.CORE, 0, 0);          // 0 头部主脑
+          add(O.JAW, 24, -14);        // 1 左巨颚
+          add(O.JAW, 24, 14);         // 2 右巨颚
+          add(O.GRAPPLE, 34, 0);      // 3 口中粘液舌
+          add(O.ARMOR, -28, 0);       // 4 颈甲
+          add(O.THRUSTER, -56, 0);    // 5 躯干推进
+          add(O.WOMB, -84, 0);        // 6 繁殖腹节
+          add(O.THRUSTER, -112, -12); // 7 左尾鳍
+          add(O.THRUSTER, -112, 12);  // 8 右尾鳍
+          conn(0, 1, 0.22, 0); conn(0, 2, 0.22, 0); conn(1, 2, 0.25, 1.2);
+          conn(0, 3, 0.12, 0); conn(1, 3, 0.1, 0); conn(2, 3, 0.1, 0);
+          conn(0, 4, 0.18, 0.5); conn(1, 4, 0.08, 0); conn(2, 4, 0.08, 0);
+          conn(4, 5, 0.26, 1.3); conn(5, 6, 0.26, 2.2);
+          conn(6, 7, 0.30, 3.1); conn(6, 8, 0.30, 0.0); conn(7, 8, 0.16, 1.5);
+          c = createCreature('利维坦巨蛇', 348, nodes, links, 1);
+
+        } else if (bp === 'jelly') {
+          // 🛸 光合星穹水母母舰：双光翼自发电 + 分裂母巢 + 电击触须
+          add(O.CORE, 0, 0);
+          add(O.SOLAR, -24, -18);
+          add(O.SOLAR, 24, -18);
+          add(O.WOMB, 0, -26);
+          add(O.TESLA, -32, 8);
+          add(O.TESLA, 32, 8);
+          add(O.THRUSTER, -16, 30);
+          add(O.THRUSTER, 16, 30);
+          conn(0, 1, 0.12, 0); conn(0, 2, 0.12, 0); conn(1, 3, 0.12, 0); conn(2, 3, 0.12, 0); conn(0, 3, 0.12, 0);
+          conn(0, 4, 0.2, 1.0); conn(1, 4, 0.18, 1.0);
+          conn(0, 5, 0.2, 1.0); conn(2, 5, 0.18, 1.0);
+          conn(0, 6, 0.28, 2.2); conn(4, 6, 0.22, 2.2);
+          conn(0, 7, 0.28, 2.2); conn(5, 7, 0.22, 2.2); conn(6, 7, 0.26, 0);
+          c = createCreature('光合水母母舰', 175, nodes, links, 1);
+
+        } else if (bp === 'scorpion') {
+          // 🦂 钢铁重甲炮蝎：前盾冲撞 + 双离子炮 + 尾端自爆毒囊
+          add(O.CORE, 0, 0);
+          add(O.ARMOR, 26, -15);
+          add(O.ARMOR, 26, 15);
+          add(O.CANNON, 16, -34);
+          add(O.CANNON, 16, 34);
+          add(O.THRUSTER, -28, -16);
+          add(O.THRUSTER, -28, 16);
+          add(O.BOMB, -56, 0);
+          conn(0, 1, 0.08, 0); conn(0, 2, 0.08, 0); conn(1, 2, 0.08, 0);
+          conn(0, 3, 0.12, 0.4); conn(1, 3, 0.1, 0.4);
+          conn(0, 4, 0.12, 0.4); conn(2, 4, 0.1, 0.4);
+          conn(0, 5, 0.24, 1.5); conn(0, 6, 0.24, 4.6); conn(5, 6, 0.16, 0);
+          conn(5, 7, 0.22, 2.4); conn(6, 7, 0.22, 2.4);
+          c = createCreature('重甲炮蝎', 28, nodes, links, 1);
+
+        } else if (bp === 'swarm') {
+          // 🐝 一次投放 3 只极速狂暴蜂群寄生虫！
+          for (let k = 0; k < 3; k++) {
+            const ox = cx + (Math.random() - 0.5) * 90;
+            const oy = cy + (Math.random() - 0.5) * 90;
+            const n0 = createNode(O.CORE, ox, oy);
+            const n1 = createNode(O.JAW, ox + 22, oy);
+            const n2 = createNode(O.THRUSTER, ox - 20, oy - 12);
+            const n3 = createNode(O.WOMB, ox - 20, oy + 12);
+            const ls = [
+              createLink(n0, n1, 0.2, 0),
+              createLink(n0, n2, 0.3, 1.6),
+              createLink(n0, n3, 0.25, 3.2),
+              createLink(n2, n3, 0.2, 0)
+            ];
+            c = createCreature('狂暴蜂群', 52, [n0, n1, n2, n3], ls, 1, 999901);
+            c.freq = 0.19;
+          }
+          playSfx('birth');
+          return c;
+
+        } else if (bp === 'kraken') {
+          // 🦑 触手泰坦：四条粘液抓钩 + 双利齿 + 电击内核
+          add(O.CORE, 0, 0);
+          add(O.TESLA, 0, -24);
+          add(O.JAW, 22, 0);
+          add(O.JAW, -22, 0);
+          add(O.GRAPPLE, 34, -26);
+          add(O.GRAPPLE, 34, 26);
+          add(O.GRAPPLE, -34, -26);
+          add(O.GRAPPLE, -34, 26);
+          add(O.THRUSTER, 0, 30);
+          for (let i = 1; i <= 8; i++) conn(0, i, 0.22, i * 0.8);
+          conn(1, 4, 0.15, 0); conn(1, 6, 0.15, 0);
+          conn(2, 4, 0.18, 1); conn(2, 5, 0.18, 2);
+          conn(3, 6, 0.18, 1); conn(3, 7, 0.18, 2);
+          conn(8, 5, 0.25, 3); conn(8, 7, 0.25, 3);
+          c = createCreature('触手泰坦', 268, nodes, links, 1);
+
+        } else {
+          // 🎲 随机基因造物（每次结构完全独一无二！）
+          const organPool = [O.THRUSTER, O.JAW, O.CANNON, O.ARMOR, O.GRAPPLE, O.WOMB, O.BOMB, O.SOLAR, O.TESLA];
+          const count = 4 + Math.floor(Math.random() * 5);
+          add(O.CORE, 0, 0);
+          for (let i = 1; i < count; i++) {
+            const ang = (i / (count - 1)) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+            const dist = 28 + Math.random() * 24;
+            const t = organPool[Math.floor(Math.random() * organPool.length)];
+            add(t, Math.cos(ang) * dist, Math.sin(ang) * dist);
+            conn(0, i, 0.18 + Math.random() * 0.16, i * 0.9);
+            if (i > 1 && Math.random() < 0.65) conn(i - 1, i, 0.16, i * 0.5);
+          }
+          const hue = Math.floor(Math.random() * 360);
+          c = createCreature('突变奇美拉 #' + (nextCreatureId), hue, nodes, links, 1);
+        }
+
+        if (c) playSfx('birth');
+        return c;
+      }
+
+      // ================= 基因突变分裂繁殖（真·达尔文进化 + 物种分化！） =================
+      function reproduceCreature(parent, forced = false) {
+        if (parent.nodes.length === 0) return;
+        const POP_CAP = 26;
+        if (creatures.length >= POP_CAP) {
+          if (!forced) return;
+          // 玩家手动强制繁殖时，淘汰一只非当前选中/附身且能量最低的生物腾出生态位
+          let victimIdx = -1, minE = Infinity;
+          for (let i = 0; i < creatures.length; i++) {
+            const c = creatures[i];
+            if (c.id === parent.id || c.id === selectedCreatureId || c.id === pilotedCreatureId) continue;
+            if (c.energy < minE) { minE = c.energy; victimIdx = i; }
+          }
+          if (victimIdx >= 0) creatures.splice(victimIdx, 1);
+          else return;
+        }
+
+        // 计算母体中心，向偏移方向生出后代
+        let cx = 0, cy = 0;
+        parent.nodes.forEach(n => { cx += n.x; cy += n.y; });
+        cx /= parent.nodes.length;
+        cy /= parent.nodes.length;
+
+        const offAng = Math.random() * Math.PI * 2;
+        const ox = Math.cos(offAng) * 95;
+        const oy = Math.sin(offAng) * 95;
+
+        const idMap = new Map();
+        const newNodes = parent.nodes.map(n => {
+          const nn = createNode(n.type,
+            Math.max(50, Math.min(WORLD_W - 50, n.x + ox)),
+            Math.max(50, Math.min(WORLD_H - 50, n.y + oy))
+          );
+          idMap.set(n.id, nn);
+          return nn;
+        });
+
+        const newLinks = [];
+        parent.links.forEach(l => {
+          const na = idMap.get(l.a.id);
+          const nb = idMap.get(l.b.id);
+          if (na && nb) {
+            const nl = createLink(na, nb, Math.max(0.06, Math.min(0.36, l.muscleAmp + (Math.random() - 0.5) * 0.06)), l.phase + (Math.random() - 0.5) * 0.4);
+            nl.restLen = l.restLen;
+            newLinks.push(nl);
+          }
+        });
+
+        // 统计同家族数量：同族超过 4 只时，高概率触发「物种分化（Speciation）」，诞生全新宿敌新物种！
+        let kinCount = 0;
+        for (let i = 0; i < creatures.length; i++) {
+          if (creatures[i].lineage === parent.lineage) kinCount++;
+        }
+        const speciate = (kinCount >= 4 && Math.random() < 0.48) || (forced && Math.random() < 0.25);
+
+        // 65% 概率发生真实基因突变：随机长出一个新器官或变异一个旧器官！
+        let mutatedLabel = '';
+        const mutPool = [O.THRUSTER, O.JAW, O.CANNON, O.ARMOR, O.GRAPPLE, O.TESLA, O.SOLAR, O.BOMB];
+        if (Math.random() < 0.55 && newNodes.length < 12) {
+          const host = newNodes[Math.floor(Math.random() * newNodes.length)];
+          const newType = mutPool[Math.floor(Math.random() * mutPool.length)];
+          const a = Math.random() * Math.PI * 2;
+          const nn = createNode(newType, host.x + Math.cos(a) * 32, host.y + Math.sin(a) * 32);
+          newNodes.push(nn);
+          newLinks.push(createLink(host, nn, 0.22, Math.random() * Math.PI * 2));
+          mutatedLabel = `🧬 G${parent.gen + 1} 进化出「${ORGAN_DEFS[newType].name}」！`;
+        } else if (newNodes.length > 2 && Math.random() < 0.45) {
+          const target = newNodes[1 + Math.floor(Math.random() * (newNodes.length - 1))];
+          const newType = mutPool[Math.floor(Math.random() * mutPool.length)];
+          target.type = newType;
+          target.r = ORGAN_DEFS[newType].r;
+          target.hp = target.maxHp = ORGAN_DEFS[newType].hp;
+          mutatedLabel = `🧬 G${parent.gen + 1} 变异为「${ORGAN_DEFS[newType].name}」！`;
+        } else {
+          mutatedLabel = `🧬 G${parent.gen + 1} 分裂诞生！`;
+        }
+
+        const childHue = speciate
+          ? (parent.hue + 115 + Math.random() * 130) % 360
+          : (parent.hue + (Math.random() - 0.5) * 24 + 360) % 360;
+        const childLineage = speciate ? null : parent.lineage;
+        const childName = speciate ? ('新种·' + SPECIES_NAMES[(nextCreatureId + 3) % SPECIES_NAMES.length]) : parent.name;
+        if (speciate) mutatedLabel = `🌟 物种分化！新物种【${childName}】诞生！`;
+
+        const child = createCreature(childName, childHue, newNodes, newLinks, parent.gen + 1, childLineage);
+        child.energy = 80;
+        parent.energy *= 0.42;
+
+        playSfx('birth');
+        floatTexts.push({ x: cx + ox, y: cy + oy - 25, text: mutatedLabel, col: speciate ? '#fde047' : '#4ade80', ttl: 105 });
+        for (let i = 0; i < 16; i++) {
+          const a = Math.random() * Math.PI * 2;
+          particles.push({ x: cx + ox, y: cy + oy, vx: Math.cos(a) * 2.8, vy: Math.sin(a) * 2.8, col: speciate ? '#fde047' : '#4ade80', r: 3.2, ttl: 28, maxTtl: 28 });
+        }
+      }
+
+      // ================= 器官损伤、撕裂断肢与自爆冲击 =================
+      function spawnParticles(x, y, col, count = 12, speed = 4) {
+        for (let i = 0; i < count; i++) {
+          if (particles.length > 900) break;
+          const a = Math.random() * Math.PI * 2;
+          const s = (0.3 + Math.random() * 0.9) * speed;
+          particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, col, r: 2 + Math.random() * 3.5, ttl: 22 + Math.random() * 24, maxTtl: 46 });
+        }
+      }
+
+      function dropFood(x, y, val = 28, hue = 52) {
+        if (foods.length > 260) return;
+        foods.push({
+          x, y,
+          vx: (Math.random() - 0.5) * 2.4,
+          vy: (Math.random() - 0.5) * 2.4,
+          val, hue,
+          r: 4.5 + Math.min(4, val * 0.08)
+        });
+      }
+
+      function explodeOrgan(cx, cy, radius, dmg, killerCreature = null) {
+        playSfx('boom');
+        cam.shake = Math.min(18, cam.shake + 11);
+        spawnParticles(cx, cy, '#facc15', 26, 7.5);
+        spawnParticles(cx, cy, '#fb7185', 18, 5.5);
+        beams.push({ x1: cx, y1: cy, x2: cx + radius, y2: cy, col: '#fde047', width: 4, ttl: 16, maxTtl: 16, ring: true });
+
+        for (let ci = 0; ci < creatures.length; ci++) {
+          const c = creatures[ci];
+          for (let ni = 0; ni < c.nodes.length; ni++) {
+            const n = c.nodes[ni];
+            const dx = n.x - cx, dy = n.y - cy;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d < radius) {
+              const falloff = 1 - d / radius;
+              const push = (14 * falloff) / n.mass;
+              n.vx += (dx / d) * push;
+              n.vy += (dy / d) * push;
+              damageNode(c, n, dmg * falloff, killerCreature);
+            }
+          }
+        }
+        for (let k = 0; k < 5; k++) {
+          dropFood(cx + (Math.random() - 0.5) * 40, cy + (Math.random() - 0.5) * 40, 26, 48);
+        }
+      }
+
+      function damageNode(targetCreature, node, amount, attackerCreature) {
+        if (node.hp <= 0) return;
+        const mult = node.type === O.ARMOR ? 0.32 : 1.0;
+        node.hp -= amount * mult;
+        node.hurtFlash = 8;
+
+        if (node.hp <= 0) {
+          // 器官撕裂摧毁！
+          const isBomb = node.type === O.BOMB;
+          const nx = node.x, ny = node.y;
+          spawnParticles(nx, ny, ORGAN_DEFS[node.type].col, 14, 4.5);
+          dropFood(nx, ny, 35, targetCreature.hue);
+
+          // 移除该节点以及所有相连的肌腱
+          targetCreature.nodes = targetCreature.nodes.filter(n => n.id !== node.id);
+          targetCreature.links = targetCreature.links.filter(l => l.a.id !== node.id && l.b.id !== node.id);
+
+          if (attackerCreature) {
+            attackerCreature.energy = Math.min(attackerCreature.maxEnergy, attackerCreature.energy + 42);
+          }
+
+          // 若炸裂的是自爆毒囊，触发二次范围大爆炸！
+          if (isBomb) {
+            explodeOrgan(nx, ny, 145, 95, attackerCreature);
+          }
+
+          // 如果主脑被摧毁或全部节点归零，整个生物彻底解体为丰盛营养肉块！
+          const hasCore = targetCreature.nodes.some(n => n.type === O.CORE);
+          if (!hasCore || targetCreature.nodes.length === 0) {
+            targetCreature.nodes.forEach(rn => {
+              spawnParticles(rn.x, rn.y, `hsl(${targetCreature.hue}, 85%, 62%)`, 8, 3.8);
+              dropFood(rn.x, rn.y, 32, targetCreature.hue);
+            });
+            targetCreature.nodes = [];
+            targetCreature.links = [];
+            if (attackerCreature) {
+              attackerCreature.kills++;
+              attackerCreature.energy = Math.min(attackerCreature.maxEnergy, attackerCreature.energy + 75);
+              floatTexts.push({ x: nx, y: ny - 18, text: `⚔️ ${attackerCreature.name} 吞噬猎物！`, col: '#fb7185', ttl: 75 });
+            }
+          }
+        }
+      }
+
+      // ================= 核心物理、AI、武器与附身驾驶更新 =================
+      function stepWorld() {
+        // 定时自然生成少量漂浮星尘营养，维持生态活力
+        if (foods.length < 55 && Math.random() < 0.14) {
+          dropFood(80 + Math.random() * (WORLD_W - 160), 80 + Math.random() * (WORLD_H - 160), 22, 165 + Math.random() * 45);
+        }
+
+        // 1) 更新每只生物的内部肌肉、AI、器官武器与边界约束
+        for (let ci = creatures.length - 1; ci >= 0; ci--) {
+          const c = creatures[ci];
+          if (c.nodes.length === 0) {
+            if (selectedCreatureId === c.id) selectCreature(null);
+            if (pilotedCreatureId === c.id) exitPilot();
+            creatures.splice(ci, 1);
+            continue;
+          }
+
+          c.clock += c.freq;
+          const isPiloted = (c.id === pilotedCreatureId);
+          const core = c.nodes.find(n => n.type === O.CORE) || c.nodes[0];
+
+          // 统计生物属性：有没有利齿/炮台/母巢/光翼
+          let hasWeapon = false, hasWomb = false, solarCount = 0;
+          for (let i = 0; i < c.nodes.length; i++) {
+            const t = c.nodes[i].type;
+            if (t === O.JAW || t === O.CANNON || t === O.TESLA || t === O.GRAPPLE) hasWeapon = true;
+            if (t === O.WOMB) hasWomb = true;
+            if (t === O.SOLAR) solarCount++;
+          }
+
+          // 光合光翼自动产出能量 + 庞大身躯的基础生命代谢（自然优胜劣汰！）
+          if (solarCount > 0) {
+            c.energy = Math.min(c.maxEnergy, c.energy + solarCount * 0.13);
+          }
+          if (!isPiloted) {
+            c.energy = Math.max(0, c.energy - 0.012 - c.nodes.length * 0.004);
+            if (c.energy <= 0.1 && Math.random() < 0.015) {
+              // 长期挨饿会缓慢损耗能量，避免全图僵死
+              damageNode(c, c.nodes[c.nodes.length - 1], 16, null);
+              if (c.nodes.length === 0) continue;
+            }
+          }
+
+          // 能量充足且带母巢（或能量爆满）时自动基因突变分裂！
+          if ((hasWomb && c.energy >= 210) || c.energy >= 258) {
+            reproduceCreature(c, false);
+          }
+
+          // 寻找最近敌对生物与最近食物
+          let nearestEnemy = null, nearestEnemyNode = null, bestEnemyDist = 560;
+          for (let oi = 0; oi < creatures.length; oi++) {
+            const other = creatures[oi];
+            if (other.id === c.id || other.lineage === c.lineage || other.nodes.length === 0) continue;
+            const oCore = other.nodes[0];
+            const d = Math.hypot(oCore.x - core.x, oCore.y - core.y);
+            if (d < bestEnemyDist) {
+              bestEnemyDist = d;
+              nearestEnemy = other;
+              nearestEnemyNode = oCore;
+            }
+          }
+
+          let nearestFood = null, bestFoodDist = 420;
+          for (let fi = 0; fi < foods.length; fi++) {
+            const f = foods[fi];
+            const d = Math.hypot(f.x - core.x, f.y - core.y);
+            if (d < bestFoodDist) { bestFoodDist = d; nearestFood = f; }
+          }
+
+          // 计算前进目标方向（AI vs 玩家附身驾驶）
+          let steerX = 0, steerY = 0;
+          let fireManual = false;
+
+          if (isPiloted) {
+            c.aiState = '🎮 玩家亲控中';
+            if (keys['KeyW'] || keys['ArrowUp']) steerY -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) steerY += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) steerX -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) steerX += 1;
+            if (steerX === 0 && steerY === 0 && pointer.worldX) {
+              // 没按方向键时，轻柔朝向鼠标光标方向游动
+              const dx = pointer.worldX - core.x;
+              const dy = pointer.worldY - core.y;
+              const dd = Math.hypot(dx, dy);
+              if (dd > 55) { steerX = (dx / dd) * 0.65; steerY = (dy / dd) * 0.65; }
+            }
+            const sl = Math.hypot(steerX, steerY);
+            if (sl > 0.01) {
+              steerX /= sl; steerY /= sl;
+              c.aimAngle = Math.atan2(steerY, steerX);
+            }
+            fireManual = Boolean(keys['Space'] || (pointer.down && currentTool === 'hand'));
+          } else {
+            // 智能生态 AI：掠食者优先猎杀，食草/光合者吃星尘或逃避猎手
+            if (hasWeapon && nearestEnemyNode && (c.energy < 220 || bestEnemyDist < 360)) {
+              c.aiState = '⚔️ 追杀猎物';
+              const dx = nearestEnemyNode.x - core.x;
+              const dy = nearestEnemyNode.y - core.y;
+              const d = Math.hypot(dx, dy) || 1;
+              steerX = dx / d; steerY = dy / d;
+              c.aimAngle = Math.atan2(steerY, steerX);
+            } else if (!hasWeapon && nearestEnemyNode && bestEnemyDist < 220) {
+              c.aiState = '💨 紧急闪避';
+              const dx = core.x - nearestEnemyNode.x;
+              const dy = core.y - nearestEnemyNode.y;
+              const d = Math.hypot(dx, dy) || 1;
+              steerX = dx / d; steerY = dy / d;
+              c.aimAngle = Math.atan2(steerY, steerX);
+            } else if (nearestFood) {
+              c.aiState = '✨ 觅食成长';
+              const dx = nearestFood.x - core.x;
+              const dy = nearestFood.y - core.y;
+              const d = Math.hypot(dx, dy) || 1;
+              steerX = dx / d; steerY = dy / d;
+              c.aimAngle = Math.atan2(steerY, steerX);
+            } else {
+              c.aiState = '🌊 星海巡游';
+              c.aimAngle += Math.sin(c.clock * 0.35 + c.id) * 0.04;
+              steerX = Math.cos(c.aimAngle);
+              steerY = Math.sin(c.aimAngle);
+            }
+          }
+
+          // 主脑轻微引导转向力
+          if (core.stun <= 0) {
+            const boost = isPiloted ? 0.56 : 0.28;
+            core.vx += steerX * boost;
+            core.vy += steerY * boost;
+          }
+
+          // 2) 肌腱弹簧物理 + 生物周期性波浪收缩
+          for (let li = 0; li < c.links.length; li++) {
+            const l = c.links[li];
+            const a = l.a, b = l.b;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy) || 0.001;
+            const pulse = Math.sin(c.clock + l.phase);
+            const targetLen = l.restLen * (1 + pulse * l.muscleAmp);
+            const diff = (dist - targetLen) / dist;
+            const force = diff * l.stiffness;
+
+            const invA = 1 / a.mass;
+            const invB = 1 / b.mass;
+            const sumInv = invA + invB;
+
+            const fx = dx * force;
+            const fy = dy * force;
+            a.vx += fx * (invA / sumInv);
+            a.vy += fy * (invA / sumInv);
+            b.vx -= fx * (invB / sumInv);
+            b.vy -= fy * (invB / sumInv);
+
+            // 垂直于骨骼的轻微流体摆尾推力，让长条生物扭动起来像真鱼一样！
+            const nx = -dy / dist;
+            const ny = dx / dist;
+            const swimImpulse = Math.cos(c.clock + l.phase) * l.muscleAmp * 0.22;
+            a.vx += nx * swimImpulse;
+            a.vy += ny * swimImpulse;
+          }
+
+          // 3) 节点积分、推进鞭毛喷射、离子炮/电击/粘液抓钩武器触发
+          for (let ni = 0; ni < c.nodes.length; ni++) {
+            const n = c.nodes[ni];
+            if (n.hurtFlash > 0) n.hurtFlash--;
+            if (n.stun > 0) n.stun--;
+            if (n.cd > 0) n.cd--;
+
+            // 推进鞭毛引擎产生真实推力与流光尾流！
+            if (n.type === O.THRUSTER && n.stun <= 0) {
+              const pwr = (isPiloted ? 0.42 : 0.24) * (0.65 + 0.45 * Math.sin(c.clock * 1.4 + ni));
+              n.vx += steerX * pwr;
+              n.vy += steerY * pwr;
+              if (Math.random() < (isPiloted ? 0.55 : 0.28)) {
+                particles.push({
+                  x: n.x - steerX * n.r, y: n.y - steerY * n.r,
+                  vx: -steerX * 2.8 + (Math.random() - 0.5), vy: -steerY * 2.8 + (Math.random() - 0.5),
+                  col: '#38bdf8', r: 2.6, ttl: 16, maxTtl: 16
+                });
+              }
+            }
+
+            // 生物离子炮发射！
+            if (n.type === O.CANNON && n.cd <= 0 && n.stun <= 0) {
+              let aimX = null, aimY = null;
+              if (isPiloted && fireManual) {
+                aimX = pointer.worldX; aimY = pointer.worldY;
+              } else if (!isPiloted && nearestEnemyNode && bestEnemyDist < 420) {
+                aimX = nearestEnemyNode.x; aimY = nearestEnemyNode.y;
+              }
+              if (aimX !== null) {
+                const dx = aimX - n.x, dy = aimY - n.y;
+                const d = Math.hypot(dx, dy) || 1;
+                const spd = 10.5;
+                projectiles.push({
+                  x: n.x + (dx / d) * (n.r + 5),
+                  y: n.y + (dy / d) * (n.r + 5),
+                  vx: (dx / d) * spd, vy: (dy / d) * spd,
+                  ownerId: c.id, lineage: c.lineage,
+                  dmg: 28, col: '#fb923c', r: 5.5, ttl: 75
+                });
+                // 真实发射后坐力！
+                n.vx -= (dx / d) * 2.2;
+                n.vy -= (dy / d) * 2.2;
+                n.cd = isPiloted ? 22 : 44;
+                playSfx('shoot');
+              }
+            }
+
+            // 神经电击器释放高压电弧！
+            if (n.type === O.TESLA && n.cd <= 0 && n.stun <= 0) {
+              if (nearestEnemy && nearestEnemyNode) {
+                // 找敌方离电击器最近的节点
+                let targetN = null, minD = 175;
+                for (let k = 0; k < nearestEnemy.nodes.length; k++) {
+                  const en = nearestEnemy.nodes[k];
+                  const d = Math.hypot(en.x - n.x, en.y - n.y);
+                  if (d < minD) { minD = d; targetN = en; }
+                }
+                if (targetN && (!isPiloted || fireManual || minD < 115)) {
+                  damageNode(nearestEnemy, targetN, 22, c);
+                  targetN.stun = 24;
+                  beams.push({ x1: n.x, y1: n.y, x2: targetN.x, y2: targetN.y, col: '#67e8f9', width: 2.6, ttl: 10, maxTtl: 10, jagged: true });
+                  n.cd = 36;
+                  playSfx('zap');
+                }
+              }
+            }
+
+            // 粘液抓钩：拉住远处猎物硬拽到身边！
+            if (n.type === O.GRAPPLE && n.stun <= 0) {
+              if (n.grappleNode && n.grappleTimer > 0) {
+                n.grappleTimer--;
+                if (n.grappleNode.hp <= 0) {
+                  n.grappleNode = null;
+                } else {
+                  const dx = n.x - n.grappleNode.x;
+                  const dy = n.y - n.grappleNode.y;
+                  const d = Math.hypot(dx, dy) || 1;
+                  if (d > 300) {
+                    n.grappleNode = null;
+                  } else {
+                    const pull = 0.65;
+                    n.grappleNode.vx += (dx / d) * pull;
+                    n.grappleNode.vy += (dy / d) * pull;
+                    n.vx -= (dx / d) * pull * 0.35;
+                    n.vy -= (dy / d) * pull * 0.35;
+                  }
+                }
+              } else if (n.cd <= 0 && nearestEnemy && nearestEnemyNode && bestEnemyDist < 260 && (!isPiloted || fireManual)) {
+                n.grappleNode = nearestEnemyNode;
+                n.grappleTimer = 65;
+                n.cd = 95;
+              }
+            }
+
+            // 环境重力与水阻
+            if (gravityLand) n.vy += 0.26;
+            const drag = gravityLand ? 0.968 : 0.945;
+            n.vx *= drag;
+            n.vy *= drag;
+
+            // 限制极限速度防物理穿透
+            const spd = Math.hypot(n.vx, n.vy);
+            if (spd > 18) { n.vx = (n.vx / spd) * 18; n.vy = (n.vy / spd) * 18; }
+
+            n.x += n.vx;
+            n.y += n.vy;
+
+            // 世界柔和弹性边界
+            const pad = n.r + 16;
+            if (n.x < pad) { n.x = pad; n.vx = Math.abs(n.vx) * 0.7; }
+            else if (n.x > WORLD_W - pad) { n.x = WORLD_W - pad; n.vx = -Math.abs(n.vx) * 0.7; }
+            if (n.y < pad) { n.y = pad; n.vy = Math.abs(n.vy) * 0.7; }
+            else if (n.y > WORLD_H - pad) {
+              n.y = WORLD_H - pad;
+              n.vy = -Math.abs(n.vy) * (gravityLand ? 0.45 : 0.7);
+              if (gravityLand) n.vx *= 0.88;
+            }
+          }
+        }
+
+        // 4) 生物间真实刚体弹性碰撞 + 利齿撕裂咬合判定！
+        for (let i = 0; i < creatures.length; i++) {
+          const cA = creatures[i];
+          for (let j = i; j < creatures.length; j++) {
+            const cB = creatures[j];
+            const sameCreature = (i === j);
+            const friendly = (cA.lineage === cB.lineage);
+
+            for (let a = 0; a < cA.nodes.length; a++) {
+              const nA = cA.nodes[a];
+              const startB = sameCreature ? a + 1 : 0;
+              for (let b = startB; b < cB.nodes.length; b++) {
+                const nB = cB.nodes[b];
+                const dx = nB.x - nA.x;
+                const dy = nB.y - nA.y;
+                const minDist = nA.r + nB.r;
+                const d2 = dx * dx + dy * dy;
+                if (d2 >= minDist * minDist || d2 < 0.0001) continue;
+
+                const d = Math.sqrt(d2);
+                const overlap = (minDist - d) * 0.52;
+                const nx = dx / d;
+                const ny = dy / d;
+
+                nA.x -= nx * overlap; nA.y -= ny * overlap;
+                nB.x += nx * overlap; nB.y += ny * overlap;
+
+                const rvx = nB.vx - nA.vx;
+                const rvy = nB.vy - nA.vy;
+                const velAlong = rvx * nx + rvy * ny;
+                if (velAlong < 0) {
+                  const imp = -velAlong * 0.65;
+                  nA.vx -= nx * imp; nA.vy -= ny * imp;
+                  nB.vx += nx * imp; nB.vy += ny * imp;
+                }
+
+                // 异族碰撞：利齿疯狂撕裂啃咬！高速重装骨甲撞击也有冲撞伤害！
+                if (!friendly) {
+                  const relSpeed = Math.hypot(rvx, rvy);
+                  if (nA.type === O.JAW && nA.cd <= 0) {
+                    damageNode(cB, nB, 28 + relSpeed * 2.5, cA);
+                    cA.energy = Math.min(cA.maxEnergy, cA.energy + 18);
+                    spawnParticles((nA.x + nB.x) * 0.5, (nA.y + nB.y) * 0.5, '#fb7185', 6, 3.6);
+                    nA.cd = 10;
+                    playSfx('bite');
+                  }
+                  if (nB.type === O.JAW && nB.cd <= 0) {
+                    damageNode(cA, nA, 28 + relSpeed * 2.5, cB);
+                    cB.energy = Math.min(cB.maxEnergy, cB.energy + 18);
+                    spawnParticles((nA.x + nB.x) * 0.5, (nA.y + nB.y) * 0.5, '#fb7185', 6, 3.6);
+                    nB.cd = 10;
+                    playSfx('bite');
+                  }
+                  // 重甲高速猛撞（尤其是上帝之手甩飞砸人时！！）
+                  if (relSpeed > 9.5) {
+                    const smashDmg = (relSpeed - 8) * 3.8;
+                    if (nA.type === O.ARMOR || nA.type === O.BOMB) damageNode(cB, nB, smashDmg, cA);
+                    if (nB.type === O.ARMOR || nB.type === O.BOMB) damageNode(cA, nA, smashDmg, cB);
+                    spawnParticles((nA.x + nB.x) * 0.5, (nA.y + nB.y) * 0.5, '#facc15', 8, 5);
+                    cam.shake = Math.min(12, cam.shake + 3);
+                    playSfx('bite');
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // 5) 更新等离子炮弹命中判定
+        for (let pi = projectiles.length - 1; pi >= 0; pi--) {
+          const p = projectiles[pi];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.ttl--;
+
+          let hit = false;
+          if (p.ttl <= 0 || p.x < 0 || p.x > WORLD_W || p.y < 0 || p.y > WORLD_H) {
+            hit = true;
+          } else {
+            for (let ci = 0; ci < creatures.length && !hit; ci++) {
+              const c = creatures[ci];
+              if (c.lineage === p.lineage) continue;
+              for (let ni = 0; ni < c.nodes.length; ni++) {
+                const n = c.nodes[ni];
+                const d = Math.hypot(n.x - p.x, n.y - p.y);
+                if (d < n.r + p.r) {
+                  const owner = creatures.find(x => x.id === p.ownerId) || null;
+                  n.vx += p.vx * 0.35;
+                  n.vy += p.vy * 0.35;
+                  damageNode(c, n, p.dmg, owner);
+                  spawnParticles(p.x, p.y, p.col, 9, 4.2);
+                  hit = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (hit) projectiles.splice(pi, 1);
+        }
+
+        // 6) 更新营养星尘吞噬
+        for (let fi = foods.length - 1; fi >= 0; fi--) {
+          const f = foods[fi];
+          if (gravityLand) f.vy += 0.1;
+          f.vx *= 0.96; f.vy *= 0.96;
+          f.x = Math.max(20, Math.min(WORLD_W - 20, f.x + f.vx));
+          f.y = Math.max(20, Math.min(WORLD_H - 20, f.y + f.vy));
+
+          let eaten = false;
+          for (let ci = 0; ci < creatures.length && !eaten; ci++) {
+            const c = creatures[ci];
+            for (let ni = 0; ni < c.nodes.length; ni++) {
+              const n = c.nodes[ni];
+              if (Math.hypot(n.x - f.x, n.y - f.y) < n.r + f.r + 4) {
+                c.energy = Math.min(c.maxEnergy, c.energy + f.val);
+                n.hp = Math.min(n.maxHp, n.hp + 12);
+                spawnParticles(f.x, f.y, `hsl(${f.hue}, 95%, 70%)`, 4, 2.2);
+                playSfx('eat');
+                eaten = true;
+                break;
+              }
+            }
+          }
+          if (eaten) foods.splice(fi, 1);
+        }
+
+        // 7) 粒子、闪电光束与浮字衰减
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx; p.y += p.vy;
+          p.vx *= 0.94; p.vy *= 0.94;
+          p.ttl--;
+          if (p.ttl <= 0) particles.splice(i, 1);
+        }
+        for (let i = beams.length - 1; i >= 0; i--) {
+          beams[i].ttl--;
+          if (beams[i].ttl <= 0) beams.splice(i, 1);
+        }
+        for (let i = floatTexts.length - 1; i >= 0; i--) {
+          floatTexts[i].y -= 0.7;
+          floatTexts[i].ttl--;
+          if (floatTexts[i].ttl <= 0) floatTexts.splice(i, 1);
+        }
+
+        // 8) 交互工具持续作用：上帝之手抓甩 / 混沌漩涡 / 撒星尘粮
+        if (pointer.down) {
+          if (currentTool === 'hand' && draggedNode) {
+            const dx = pointer.worldX - draggedNode.x;
+            const dy = pointer.worldY - draggedNode.y;
+            draggedNode.vx = dx * 0.38;
+            draggedNode.vy = dy * 0.38;
+          } else if (currentTool === 'food') {
+            if (Math.random() < 0.65) {
+              dropFood(pointer.worldX + (Math.random() - 0.5) * 45, pointer.worldY + (Math.random() - 0.5) * 45, 32, 48 + Math.random() * 25);
+            }
+          } else if (currentTool === 'vortex') {
+            for (let ci = 0; ci < creatures.length; ci++) {
+              const c = creatures[ci];
+              for (let ni = 0; ni < c.nodes.length; ni++) {
+                const n = c.nodes[ni];
+                const dx = pointer.worldX - n.x;
+                const dy = pointer.worldY - n.y;
+                const d = Math.hypot(dx, dy) || 1;
+                if (d < 440) {
+                  const f = (1 - d / 440) * 1.6;
+                  // 强力旋涡：向心吸 + 切向旋转！
+                  n.vx += (dx / d) * f - (dy / d) * f * 1.15;
+                  n.vy += (dy / d) * f + (dx / d) * f * 1.15;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // ================= 深海生物荧光 × 赛博星海渲染管线 =================
+      function renderWorld(now) {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+
+        // 相机平滑跟随附身生物或阻尼缩放
+        cam.zoom += (cam.targetZoom - cam.zoom) * 0.14;
+        if (pilotedCreatureId !== null) {
+          const pc = creatures.find(c => c.id === pilotedCreatureId);
+          if (pc && pc.nodes.length > 0) {
+            const core = pc.nodes.find(n => n.type === O.CORE) || pc.nodes[0];
+            cam.x += (core.x - cam.x) * 0.12;
+            cam.y += (core.y - cam.y) * 0.12;
+          }
+        }
+
+        // 1) 深邃深海星云渐变底色
+        const bgGrad = ctx.createRadialGradient(vw * 0.5, vh * 0.42, 40, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.85);
+        bgGrad.addColorStop(0, gravityLand ? '#0e172a' : '#081529');
+        bgGrad.addColorStop(0.55, '#050b18');
+        bgGrad.addColorStop(1, '#02050c');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, vw, vh);
+
+        ctx.save();
+        let shakeX = 0, shakeY = 0;
+        if (cam.shake > 0.2) {
+          shakeX = (Math.random() - 0.5) * cam.shake * 2;
+          shakeY = (Math.random() - 0.5) * cam.shake * 2;
+          cam.shake *= 0.86;
+        } else cam.shake = 0;
+
+        ctx.translate(vw * 0.5 + shakeX, vh * 0.5 + shakeY);
+        ctx.scale(cam.zoom, cam.zoom);
+        ctx.translate(-cam.x, -cam.y);
+
+        // 2) 世界培养皿发光边界 + 细密坐标网格
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let gx = 0; gx <= WORLD_W; gx += 100) {
+          ctx.moveTo(gx, 0); ctx.lineTo(gx, WORLD_H);
+        }
+        for (let gy = 0; gy <= WORLD_H; gy += 100) {
+          ctx.moveTo(0, gy); ctx.lineTo(WORLD_W, gy);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = gravityLand ? 'rgba(250, 204, 21, 0.35)' : 'rgba(45, 212, 191, 0.32)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(4, 4, WORLD_W - 8, WORLD_H - 8);
+
+        // 背景发光浮游星尘
+        const tSec = now * 0.001;
+        for (let i = 0; i < bgDust.length; i++) {
+          const d = bgDust[i];
+          const tw = 0.55 + 0.45 * Math.sin(tSec * 1.4 + d.p);
+          ctx.fillStyle = `rgba(148, 210, 255, ${(d.a * tw).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3) 营养星尘颗粒（带柔光晕）
+        for (let i = 0; i < foods.length; i++) {
+          const f = foods[i];
+          ctx.fillStyle = `hsla(${f.hue}, 95%, 65%, 0.25)`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `hsl(${f.hue}, 95%, 74%)`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 4) 绘制全部活体生物（有机肌肉桥 + 神经脉冲光珠 + 器官本体 + 粘液抓钩）
+        for (let ci = 0; ci < creatures.length; ci++) {
+          const c = creatures[ci];
+          const isSel = (c.id === selectedCreatureId || c.id === pilotedCreatureId);
+          const bodyCol = `hsl(${c.hue}, 82%, 58%)`;
+          const bodySoft = `hsla(${c.hue}, 82%, 52%, 0.34)`;
+
+          // A) 粘液抓钩弹性拉丝
+          for (let ni = 0; ni < c.nodes.length; ni++) {
+            const n = c.nodes[ni];
+            if (n.type === O.GRAPPLE && n.grappleNode && n.grappleTimer > 0) {
+              ctx.strokeStyle = 'rgba(167, 139, 250, 0.85)';
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.moveTo(n.x, n.y);
+              ctx.lineTo(n.grappleNode.x, n.grappleNode.y);
+              ctx.stroke();
+            }
+          }
+
+          // B) 半透明有机肌肉筋腱 + 流动神经电脉冲
+          for (let li = 0; li < c.links.length; li++) {
+            const l = c.links[li];
+            const pulse = 0.5 + 0.5 * Math.sin(c.clock + l.phase);
+
+            // 外层有机肉膜桥
+            ctx.strokeStyle = bodySoft;
+            ctx.lineWidth = 9 + pulse * 4;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(l.a.x, l.a.y);
+            ctx.lineTo(l.b.x, l.b.y);
+            ctx.stroke();
+
+            // 内部发光神经骨架
+            ctx.strokeStyle = bodyCol;
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(l.a.x, l.a.y);
+            ctx.lineTo(l.b.x, l.b.y);
+            ctx.stroke();
+
+            // 沿着肌腱奔跑的发光神经电脉冲珠！
+            const pT = ((c.clock * 0.45 + l.phase) % 1 + 1) % 1;
+            const px = l.a.x + (l.b.x - l.a.x) * pT;
+            const py = l.a.y + (l.b.y - l.a.y) * pT;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(px, py, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // C) 绘制每个特化器官细胞
+          for (let ni = 0; ni < c.nodes.length; ni++) {
+            const n = c.nodes[ni];
+            const def = ORGAN_DEFS[n.type];
+            const beat = (n.type === O.CORE) ? (1 + 0.14 * Math.sin(c.clock * 1.8)) : 1;
+            const rr = n.r * beat;
+
+            // 选中高亮光环
+            if (isSel) {
+              ctx.strokeStyle = (c.id === pilotedCreatureId) ? '#2dd4bf' : 'rgba(255,255,255,0.45)';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(n.x, n.y, rr + 6, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+
+            // 生物荧光外晕
+            ctx.fillStyle = n.hurtFlash > 0 ? 'rgba(255, 255, 255, 0.55)' : `hsla(${c.hue}, 85%, 56%, 0.24)`;
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, rr * 1.55, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 细胞主体
+            ctx.fillStyle = n.hurtFlash > 0 ? '#ffffff' : (n.stun > 0 ? '#67e8f9' : def.col);
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, rr, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 外圈金属/骨膜高光描边
+            ctx.strokeStyle = n.type === O.ARMOR ? '#f1f5f9' : bodyCol;
+            ctx.lineWidth = n.type === O.ARMOR ? 3.5 : 2;
+            ctx.stroke();
+
+            // 器官内部精致解剖特征绘制（让每个细胞都像真正的深海发光有机器官！）
+            if (n.type === O.CORE) {
+              // 活体发光瞳孔（盯着猎物/移动方向看！）
+              const ex = n.x + Math.cos(c.aimAngle) * 4.5;
+              const ey = n.y + Math.sin(c.aimAngle) * 4.5;
+              ctx.fillStyle = '#fff';
+              ctx.beginPath(); ctx.arc(ex, ey, 5.4, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#090d16';
+              ctx.beginPath(); ctx.arc(ex + Math.cos(c.aimAngle) * 1.9, ey + Math.sin(c.aimAngle) * 1.9, 2.6, 0, Math.PI * 2); ctx.fill();
+              // 若该生物已称霸（击杀 >= 2），在主脑上方悬浮荣耀霸主皇冠标签！
+              if (c.kills >= 2) {
+                ctx.font = '700 11px "PingFang SC", "Microsoft YaHei", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#fde047';
+                ctx.fillText(`👑 ${c.name} · 击杀${c.kills}`, n.x, n.y - rr - 10);
+              }
+            } else if (n.type === O.THRUSTER) {
+              // 摆动的荧光推进鞭毛长尾！
+              const backAng = c.aimAngle + Math.PI;
+              const wag = Math.sin(c.clock * 2.4 + ni) * 0.55;
+              ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+              ctx.lineWidth = 3;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(n.x, n.y);
+              const mx = n.x + Math.cos(backAng + wag) * (rr + 13);
+              const my = n.y + Math.sin(backAng + wag) * (rr + 13);
+              const tx = n.x + Math.cos(backAng - wag * 0.8) * (rr + 26);
+              const ty = n.y + Math.sin(backAng - wag * 0.8) * (rr + 26);
+              ctx.quadraticCurveTo(mx, my, tx, ty);
+              ctx.stroke();
+            } else if (n.type === O.JAW) {
+              // 真正开合咬动的双锋利镰刀巨颚！
+              const biteOpen = 0.25 + 0.28 * Math.abs(Math.sin(c.clock * 2.2 + ni));
+              ctx.fillStyle = '#fff1f2';
+              for (let k = -1; k <= 1; k += 2) {
+                const a = c.aimAngle + k * biteOpen;
+                ctx.beginPath();
+                ctx.moveTo(n.x + Math.cos(a) * (rr - 2), n.y + Math.sin(a) * (rr - 2));
+                ctx.lineTo(n.x + Math.cos(a - k * 0.12) * (rr + 12), n.y + Math.sin(a - k * 0.12) * (rr + 12));
+                ctx.lineTo(n.x + Math.cos(a + k * 0.36) * (rr - 2), n.y + Math.sin(a + k * 0.36) * (rr - 2));
+                ctx.fill();
+              }
+            } else if (n.type === O.CANNON) {
+              // 指向目标的发光生物等离子炮管
+              ctx.strokeStyle = '#ffedd5';
+              ctx.lineWidth = 4.5;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(n.x, n.y);
+              ctx.lineTo(n.x + Math.cos(c.aimAngle) * (rr + 7), n.y + Math.sin(c.aimAngle) * (rr + 7));
+              ctx.stroke();
+              ctx.fillStyle = '#431407';
+              ctx.beginPath(); ctx.arc(n.x, n.y, 4.5, 0, Math.PI * 2); ctx.fill();
+            } else if (n.type === O.ARMOR) {
+              // 六边形重装硬壳护甲纹理
+              ctx.strokeStyle = 'rgba(241, 245, 249, 0.82)';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              for (let s = 0; s < 6; s++) {
+                const sa = s * Math.PI / 3 + c.aimAngle;
+                const px = n.x + Math.cos(sa) * (rr * 0.72);
+                const py = n.y + Math.sin(sa) * (rr * 0.72);
+                if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+              ctx.closePath();
+              ctx.stroke();
+            } else if (n.type === O.WOMB) {
+              // 内部跳动的荧光胚胎核
+              ctx.fillStyle = '#dcfce7';
+              ctx.beginPath(); ctx.arc(n.x, n.y, 4.5 + 1.5 * Math.sin(c.clock * 2), 0, Math.PI * 2); ctx.fill();
+            } else if (n.type === O.BOMB) {
+              // 闪烁警示核爆囊
+              ctx.fillStyle = (Math.floor(now / 180) % 2 === 0) ? '#ef4444' : '#fef08a';
+              ctx.beginPath(); ctx.arc(n.x, n.y, 4.8, 0, Math.PI * 2); ctx.fill();
+            } else if (n.type === O.SOLAR) {
+              // 舒展律动的半透明羽状光合鳍翼！
+              const wingSpan = rr + 9 + Math.sin(c.clock * 1.4 + ni) * 3;
+              ctx.strokeStyle = 'rgba(94, 234, 212, 0.72)';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(n.x, n.y, wingSpan, rr * 0.55, c.aimAngle + Math.PI * 0.5, 0, Math.PI * 2);
+              ctx.stroke();
+            } else if (n.type === O.TESLA) {
+              // 跳跃的微电弧环
+              ctx.strokeStyle = '#cffafe';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.arc(n.x, n.y, rr * 0.55, (now * 0.01) % 6.28, (now * 0.01) % 6.28 + 3.2);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // 5) 等离子炮弹、荧光溅射粒子与高压电弧/爆炸冲击波
+        for (let i = 0; i < projectiles.length; i++) {
+          const p = projectiles[i];
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.35)';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 2.4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff7ed';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          ctx.globalAlpha = Math.max(0, p.ttl / p.maxTtl);
+          ctx.fillStyle = p.col;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+
+        for (let i = 0; i < beams.length; i++) {
+          const b = beams[i];
+          const a = b.ttl / b.maxTtl;
+          ctx.globalAlpha = a;
+          ctx.strokeStyle = b.col;
+          ctx.lineWidth = b.width;
+          ctx.beginPath();
+          if (b.ring) {
+            const rad = (b.x2 - b.x1) * (1 - a * 0.75);
+            ctx.arc(b.x1, b.y1, Math.max(4, rad), 0, Math.PI * 2);
+          } else if (b.jagged) {
+            ctx.moveTo(b.x1, b.y1);
+            for (let s = 1; s <= 5; s++) {
+              const t = s / 6;
+              ctx.lineTo(
+                b.x1 + (b.x2 - b.x1) * t + (Math.random() - 0.5) * 18,
+                b.y1 + (b.y2 - b.y1) * t + (Math.random() - 0.5) * 18
+              );
+            }
+            ctx.lineTo(b.x2, b.y2);
+          }
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+
+        // 6) 上帝之手拖拽橡胶线 / 混沌漩涡指示圈 / 造物连线预览
+        if (pointer.down && currentTool === 'hand' && draggedNode) {
+          ctx.strokeStyle = 'rgba(45, 212, 191, 0.85)';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.moveTo(draggedNode.x, draggedNode.y);
+          ctx.lineTo(pointer.worldX, pointer.worldY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (pointer.down && currentTool === 'vortex') {
+          ctx.strokeStyle = 'rgba(192, 132, 252, 0.65)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(pointer.worldX, pointer.worldY, 65 + Math.sin(tSec * 12) * 14, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (draftCreature && draftLastNode) {
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.moveTo(draftLastNode.x, draftLastNode.y);
+          ctx.lineTo(pointer.worldX, pointer.worldY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // 7) 基因进化与吞噬浮字
+        ctx.font = '600 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center';
+        for (let i = 0; i < floatTexts.length; i++) {
+          const ft = floatTexts[i];
+          ctx.globalAlpha = Math.min(1, ft.ttl / 30);
+          ctx.fillStyle = ft.col;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      // ================= 交互系统：一笔画活物 / 现场接肢 / 抓甩 / 附身驾驶 =================
+      let currentTool = 'hand';
+      const pointer = { down: false, button: 0, sx: 0, sy: 0, worldX: WORLD_W / 2, worldY: WORLD_H / 2, panning: false };
+      let draggedNode = null;
+      let draftCreature = null;
+      let draftLastNode = null;
+      let lastClickTime = 0;
+      let lastClickedCreatureId = null;
+
+      function findNodeAt(wx, wy, extraPad = 14) {
+        for (let ci = creatures.length - 1; ci >= 0; ci--) {
+          const c = creatures[ci];
+          for (let ni = c.nodes.length - 1; ni >= 0; ni--) {
+            const n = c.nodes[ni];
+            if (Math.hypot(n.x - wx, n.y - wy) <= n.r + extraPad) {
+              return { creature: c, node: n };
+            }
+          }
+        }
+        return null;
+      }
+
+      const inspectorEl = document.getElementById('inspector');
+      const pilotBanner = document.getElementById('pilot-banner');
+
+      function selectCreature(c) {
+        selectedCreatureId = c ? c.id : null;
+        if (!c) {
+          inspectorEl.classList.remove('show');
+          return;
+        }
+        inspectorEl.classList.add('show');
+        updateInspector();
+      }
+
+      function updateInspector() {
+        if (!selectedCreatureId) return;
+        const c = creatures.find(x => x.id === selectedCreatureId);
+        if (!c) { selectCreature(null); return; }
+        document.getElementById('ins-dot').style.background = `hsl(${c.hue}, 82%, 58%)`;
+        document.getElementById('ins-title').textContent = c.name;
+        document.getElementById('ins-gen').textContent = 'G' + c.gen;
+        document.getElementById('ins-energy').textContent = Math.floor(c.energy) + ' / ' + c.maxEnergy;
+        document.getElementById('ins-organs').textContent = c.nodes.length + ' 器官';
+        document.getElementById('ins-kills').textContent = c.kills;
+        document.getElementById('ins-state').textContent = c.aiState;
+        const btnP = document.getElementById('btn-possess');
+        btnP.textContent = (pilotedCreatureId === c.id) ? '✕ 退出驾驶' : '🎮 附身驾驶';
+      }
+
+      function enterPilot(c) {
+        if (!c) return;
+        pilotedCreatureId = c.id;
+        selectCreature(c);
+        pilotBanner.classList.add('show');
+        cam.targetZoom = 1.05;
+        showToast(`🎮 已附身驾驶【${c.name}】！WASD 冲刺摆尾，空格或左键开火！`);
+      }
+
+      function exitPilot() {
+        pilotedCreatureId = null;
+        pilotBanner.classList.remove('show');
+        updateInspector();
+      }
+
+      canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+      canvas.addEventListener('pointerdown', e => {
+        const w = screenToWorld(e.clientX, e.clientY);
+        pointer.down = true;
+        pointer.button = e.button;
+        pointer.sx = e.clientX;
+        pointer.sy = e.clientY;
+        pointer.worldX = w.x;
+        pointer.worldY = w.y;
+        try { canvas.setPointerCapture(e.pointerId); } catch {}
+
+        // 右键或中键拖拽平移镜头
+        if (e.button === 2 || e.button === 1) {
+          pointer.panning = true;
+          if (pilotedCreatureId !== null) exitPilot();
+          return;
+        }
+
+        const hit = findNodeAt(w.x, w.y, 16);
+
+        if (currentTool === 'hand') {
+          if (hit) {
+            draggedNode = hit.node;
+            selectCreature(hit.creature);
+            // 双击生物立刻亲自附身驾驶！
+            const now = performance.now();
+            if (lastClickedCreatureId === hit.creature.id && now - lastClickTime < 350) {
+              enterPilot(hit.creature);
+              draggedNode = null;
+              lastClickTime = 0;
+            } else {
+              lastClickTime = now;
+              lastClickedCreatureId = hit.creature.id;
+            }
+          } else {
+            // 空白处拖拽可自由平移星海视角
+            draggedNode = null;
+            if (pilotedCreatureId === null) pointer.panning = true;
+          }
+        } else if (currentTool.startsWith('organ:')) {
+          const organType = currentTool.slice(6);
+          if (hit) {
+            // 现场给现有生物“活体接肢移植”新器官！
+            draftCreature = hit.creature;
+            draftLastNode = hit.node;
+            selectCreature(hit.creature);
+            showToast(`🔧 正在为【${hit.creature.name}】活体移植「${ORGAN_DEFS[organType].name}」`);
+          } else {
+            // 空白处一笔画全新活体生物（首节点自动带心脏主脑或选中器官+主脑）
+            const firstType = (organType === O.CORE) ? O.CORE : O.CORE;
+            const n0 = createNode(firstType, w.x, w.y);
+            const hue = Math.floor(Math.random() * 360);
+            draftCreature = createCreature('自创神兽 #' + nextCreatureId, hue, [n0], [], 1);
+            draftLastNode = n0;
+            // 如果选的不是主脑，顺便马上在旁边长出选中的第一枚器官！
+            if (organType !== O.CORE) {
+              const n1 = createNode(organType, w.x + 28, w.y);
+              draftCreature.nodes.push(n1);
+              draftCreature.links.push(createLink(n0, n1, 0.22, 0.7));
+              draftLastNode = n1;
+            }
+            selectCreature(draftCreature);
+            playSfx('birth');
+          }
+        }
+      });
+
+      canvas.addEventListener('pointermove', e => {
+        const w = screenToWorld(e.clientX, e.clientY);
+        const dxScreen = e.clientX - pointer.sx;
+        const dyScreen = e.clientY - pointer.sy;
+        pointer.sx = e.clientX;
+        pointer.sy = e.clientY;
+        pointer.worldX = w.x;
+        pointer.worldY = w.y;
+
+        if (pointer.panning && pointer.down) {
+          cam.x -= dxScreen / cam.zoom;
+          cam.y -= dyScreen / cam.zoom;
+          cam.x = Math.max(0, Math.min(WORLD_W, cam.x));
+          cam.y = Math.max(0, Math.min(WORLD_H, cam.y));
+          return;
+        }
+
+        // 一笔画活物 / 连续接肢生长！
+        if (pointer.down && currentTool.startsWith('organ:') && draftCreature && draftLastNode) {
+          const dist = Math.hypot(w.x - draftLastNode.x, w.y - draftLastNode.y);
+          if (dist >= 34 && draftCreature.nodes.length < 18) {
+            const organType = currentTool.slice(6);
+            // 避免同一个生物重复长太多心脏，后续自动长选中器官（选心脏时默认长推进鞭毛+心脏交替）
+            const actualType = (organType === O.CORE && draftCreature.nodes.length >= 1) ? O.THRUSTER : organType;
+            const nn = createNode(actualType, w.x, w.y);
+            draftCreature.nodes.push(nn);
+            const link = createLink(draftLastNode, nn, 0.22, draftCreature.nodes.length * 0.85);
+            draftCreature.links.push(link);
+
+            // 自动连接临近的其他节点形成稳固三角骨架，游动更带劲！
+            for (let i = 0; i < draftCreature.nodes.length - 2; i++) {
+              const other = draftCreature.nodes[i];
+              const od = Math.hypot(other.x - nn.x, other.y - nn.y);
+              if (od < 64) {
+                draftCreature.links.push(createLink(other, nn, 0.14, i * 0.5));
+              }
+            }
+            draftLastNode = nn;
+            spawnParticles(w.x, w.y, ORGAN_DEFS[actualType].col, 6, 2.5);
+            playSfx('eat');
+          }
+        }
+      });
+
+      function endPointer(e) {
+        pointer.down = false;
+        pointer.panning = false;
+        draggedNode = null;
+        draftCreature = null;
+        draftLastNode = null;
+        try { canvas.releasePointerCapture(e.pointerId); } catch {}
+      }
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        cam.targetZoom = Math.max(0.42, Math.min(1.9, cam.targetZoom * factor));
+      }, { passive: false });
+
+      window.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if (e.code === 'Escape' && pilotedCreatureId !== null) exitPilot();
+        if (e.code === 'Space' && pilotedCreatureId !== null) e.preventDefault();
+      });
+      window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+      // ================= UI 构建与预设斗兽场 =================
+      const dockEl = document.getElementById('tool-dock');
+      const tipEl = document.getElementById('mode-tip');
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3200);
+      }
+
+      function buildDock() {
+        dockEl.innerHTML = '';
+        TOOLS.forEach(t => {
+          if (t.id === 'sep') {
+            const sep = document.createElement('div');
+            sep.className = 'dock-sep';
+            dockEl.appendChild(sep);
+            return;
+          }
+          const btn = document.createElement('button');
+          btn.className = 'organ-btn' + (t.id === currentTool ? ' active' : '');
+          btn.style.setProperty('--ocol', t.col);
+          btn.innerHTML = `<span class="organ-dot"></span><span>${t.label}</span>`;
+          btn.addEventListener('click', () => {
+            currentTool = t.id;
+            tipEl.textContent = t.tip;
+            buildDock();
+          });
+          dockEl.appendChild(btn);
+        });
+      }
+
+      // 顶部一键投放物种
+      document.getElementById('spawn-bar').addEventListener('click', e => {
+        const btn = e.target.closest('[data-bp]');
+        if (!btn) return;
+        const bp = btn.dataset.bp;
+        const sx = cam.x + (Math.random() - 0.5) * 320;
+        const sy = cam.y + (Math.random() - 0.5) * 220;
+        const c = spawnBlueprint(bp, Math.max(120, Math.min(WORLD_W - 120, sx)), Math.max(120, Math.min(WORLD_H - 120, sy)));
+        if (c) {
+          selectCreature(c);
+          showToast(`✨ 已投放【${c.name}】！双击它可亲自附身驾驶，或抓起尾巴甩着玩！`);
+        }
+      });
+
+      // 一键生态大乱斗斗兽场
+      function startArena() {
+        creatures.length = 0;
+        foods.length = 0;
+        projectiles.length = 0;
+        beams.length = 0;
+        exitPilot();
+        selectCreature(null);
+
+        cam.x = WORLD_W * 0.5;
+        cam.y = WORLD_H * 0.5;
+        cam.targetZoom = Math.min(0.86, Math.max(0.55, window.innerWidth / 1750));
+
+        spawnBlueprint('leviathan', WORLD_W * 0.30, WORLD_H * 0.42);
+        spawnBlueprint('jelly',     WORLD_W * 0.50, WORLD_H * 0.30);
+        spawnBlueprint('scorpion',  WORLD_W * 0.70, WORLD_H * 0.45);
+        spawnBlueprint('kraken',    WORLD_W * 0.50, WORLD_H * 0.68);
+        spawnBlueprint('swarm',     WORLD_W * 0.34, WORLD_H * 0.70);
+        spawnBlueprint('mutant',    WORLD_W * 0.68, WORLD_H * 0.72);
+
+        for (let i = 0; i < 42; i++) {
+          dropFood(180 + Math.random() * (WORLD_W - 360), 140 + Math.random() * (WORLD_H - 280), 26, 48 + Math.random() * 140);
+        }
+        showToast('⚔️ 活体生态斗兽场已开启！试试揪住巨蛇甩向炮蝎，或双击任意巨兽亲自附身参战！');
+      }
+
+      document.getElementById('btn-arena').addEventListener('click', startArena);
+
+      const btnEnv = document.getElementById('btn-env');
+      btnEnv.addEventListener('click', () => {
+        gravityLand = !gravityLand;
+        btnEnv.textContent = gravityLand ? '🌍 重力陆地' : '🌊 深海浮游';
+        btnEnv.classList.toggle('active', gravityLand);
+        showToast(gravityLand ? '🌍 已切换为重力陆地！观察巨兽如何在地面蠕动跳跃搏杀！' : '🌊 已切换为深海无重力浮游生态！');
+      });
+
+      const btnSpeed = document.getElementById('btn-speed');
+      btnSpeed.addEventListener('click', () => {
+        simSpeed = simSpeed === 1 ? 2 : (simSpeed === 2 ? 3 : 1);
+        btnSpeed.textContent = `⏩ ${simSpeed}x`;
+        btnSpeed.classList.toggle('active', simSpeed > 1);
+      });
+
+      const btnSound = document.getElementById('btn-sound');
+      btnSound.addEventListener('click', () => {
+        ensureAudio();
+        soundOn = !soundOn;
+        btnSound.textContent = soundOn ? '🔊 音效开启' : '🔇 音效';
+        btnSound.classList.toggle('active', soundOn);
+      });
+
+      document.getElementById('btn-share').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          showToast('🔗 链接已复制，快发给朋友比比谁画出的怪兽最无敌！');
+        } catch {
+          showToast('请复制浏览器地址栏链接发给好友');
+        }
+      });
+
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        creatures.length = 0;
+        foods.length = 0;
+        projectiles.length = 0;
+        beams.length = 0;
+        exitPilot();
+        selectCreature(null);
+        showToast('🗑 生态池已清空！点底部任意器官，在屏幕里一笔画只专属神兽吧！');
+      });
+
+      // 基因卡操作按钮
+      document.getElementById('btn-possess').addEventListener('click', () => {
+        const c = creatures.find(x => x.id === selectedCreatureId);
+        if (!c) return;
+        if (pilotedCreatureId === c.id) exitPilot();
+        else enterPilot(c);
+      });
+      document.getElementById('btn-exit-pilot').addEventListener('click', exitPilot);
+      document.getElementById('btn-mutate').addEventListener('click', () => {
+        const c = creatures.find(x => x.id === selectedCreatureId);
+        if (c) { c.energy = c.maxEnergy; reproduceCreature(c, true); }
+      });
+      document.getElementById('btn-feed-one').addEventListener('click', () => {
+        const c = creatures.find(x => x.id === selectedCreatureId);
+        if (c && c.nodes[0]) {
+          c.energy = Math.min(c.maxEnergy, c.energy + 90);
+          c.nodes.forEach(n => { n.hp = n.maxHp; });
+          spawnParticles(c.nodes[0].x, c.nodes[0].y, '#4ade80', 14, 4);
+          showToast(`✨ 已为【${c.name}】注满生命能量与装甲修复！`);
+        }
+      });
+      document.getElementById('btn-kill-one').addEventListener('click', () => {
+        const c = creatures.find(x => x.id === selectedCreatureId);
+        if (c && c.nodes[0]) explodeOrgan(c.nodes[0].x, c.nodes[0].y, 130, 320, null);
+      });
+
+      // ================= 主循环 =================
+      const elC = document.getElementById('s-creatures');
+      const elN = document.getElementById('s-nodes');
+      const elG = document.getElementById('s-gen');
+      const elF = document.getElementById('s-fps');
+
+      let fpsFrames = 0;
+      let fpsTimer = performance.now();
+
+      function loop(now) {
+        requestAnimationFrame(loop);
+
+        for (let s = 0; s < simSpeed; s++) {
+          stepWorld();
+        }
+        renderWorld(now);
+
+        fpsFrames++;
+        if (now - fpsTimer >= 350) {
+          elF.textContent = Math.round((fpsFrames * 1000) / (now - fpsTimer));
+          elC.textContent = creatures.length;
+          let totalN = 0;
+          for (let i = 0; i < creatures.length; i++) totalN += creatures[i].nodes.length;
+          elN.textContent = totalN;
+          elG.textContent = 'G' + maxGeneration;
+          updateInspector();
+          fpsFrames = 0;
+          fpsTimer = now;
+        }
+      }
+
+      buildDock();
+      startArena();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
